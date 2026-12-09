@@ -9,22 +9,24 @@ jobs:
     runs-on: ubuntu-latest
 
     steps:
-      - uses: actions/checkout@v4
+      - name: Checkout Repository
+        uses: actions/checkout@v4
 
       - name: Setup Java
-        uses: actions/setup-java@v5
+        uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: '17'
 
       - name: Setup Android SDK
-        uses: android-actions/setup-android@v4
-        with:
-          accept-android-sdk-licenses: 'true'
-          log-accepted-android-sdk-licenses: 'false'
-          packages: 'platforms;android-35,build-tools;35.0.0'
+        uses: android-actions/setup-android@v3
 
-      - uses: gradle/actions/setup-gradle@v4
+      - name: Install Android SDK
+        run: |
+          sdkmanager --install "platforms;android-35" "build-tools;35.0.0"
+
+      - name: Setup Gradle
+        uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.9'
 
@@ -38,10 +40,12 @@ jobs:
             echo "Keystore password missing or too short"
             exit 1
           fi
+
           if [ ${#KEY_PASS} -lt 6 ]; then
             echo "Key password missing or too short"
             exit 1
           fi
+
           if [ -z "$KEYSTORE_BASE64" ]; then
             echo "Keystore file missing"
             exit 1
@@ -53,6 +57,15 @@ jobs:
         run: |
           echo "$KEYSTORE_BASE64" | base64 --decode > ripon-light-release.jks
           test -s ripon-light-release.jks
+
+      - name: Verify Keystore
+        env:
+          STORE_PASS: ${{ secrets.RELEASE_KEYSTORE_PASSWORD }}
+        run: |
+          keytool -list \
+            -keystore ripon-light-release.jks \
+            -storepass "$STORE_PASS" \
+            -alias riponlight
 
       - name: Build APKs
         run: gradle assembleDebug assembleRelease
@@ -74,7 +87,7 @@ jobs:
             --out app/build/outputs/apk/release/app-release.apk \
             app/build/outputs/apk/release/app-release-aligned.apk
 
-      - name: Verify Release APK
+      - name: Verify Signed APK
         run: |
           apksigner verify --verbose app/build/outputs/apk/release/app-release.apk
 
@@ -89,3 +102,9 @@ jobs:
         with:
           name: RLE-Debug-APK
           path: app/build/outputs/apk/debug/app-debug.apk
+
+      - name: Clean Signing Files
+        if: always()
+        run: |
+          rm -f ripon-light-release.jks
+          rm -f app/build/outputs/apk/release/app-release-aligned.apk
