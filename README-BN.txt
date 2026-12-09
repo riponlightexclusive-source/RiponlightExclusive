@@ -1,17 +1,16 @@
-RIPON LIGHT EXCLUSIVE - ANDROID APK PROJECT
+RIPON LIGHT EXCLUSIVE - ANDROID PROJECT
 
-এই ZIP ফাইলে Android project source এবং GitHub Actions cloud build workflow দেওয়া হয়েছে। এটি এখনো compiled APK নয়।
+এই ZIP-এ সঠিক Android project folder structure রয়েছে।
 
-Cloud build করার নিয়ম:
-1. ZIP extract করুন।
-2. GitHub-এ আপনার তৈরি repository খুলুন।
-3. Add file > Upload files নির্বাচন করুন।
-4. Extract করা project folder-এর ভেতরের সব ফাইল/ফোল্ডার upload করুন; .github ফোল্ডারটিও অবশ্যই upload করবেন।
-5. Commit changes চাপুন।
-6. Repository-এর Actions tab খুলুন।
-7. Build Ripon Light Exclusive APK workflow নির্বাচন করে Run workflow চাপুন।
-8. Build শেষ হলে run খুলে Artifacts থেকে ripon-light-exclusive-debug-apk ডাউনলোড করুন।
+GitHub-এ আপলোড:
+1. ZIP Extract করুন।
+2. Extract করা RLE_Correct_GitHub_Project ফোল্ডার খুলুন।
+3. ভেতরের সব ফাইল ও ফোল্ডার GitHub repository-তে upload করুন।
+4. .github ফোল্ডারটিও অবশ্যই upload করবেন।
+5. Commit changes করুন।
+6. GitHub > Actions থেকে Build Ripon Light Exclusive APK workflow চালান।
+7. Build সফল হলে Artifacts থেকে APK ডাউনলোড করুন।
 
-অ্যাপ https://riponlight.com/ ওয়েবসাইট WebView-তে লোড করবে এবং ওয়েবসাইটের product, price, cart, checkout ও order system ব্যবহার করবে। এটি WebView-based Android app; website-এ পরিবর্তন হলে অ্যাপেও দেখা যাবে।
-
-নোট: Debug APK পরীক্ষামূলক ইনস্টলেশনের জন্য। Play Store প্রকাশের আগে release signing, privacy policy ও store compliance আলাদাভাবে করতে হবে। Login, checkout, payment, file upload ও external links ফোনে পরীক্ষা করতে হবে।
+এটি WebView app: riponlight.com ওয়েবসাইট অ্যাপের মধ্যে খুলবে।
+ওয়েবসাইটের Product, Cart, Checkout ও Order system ব্যবহার হবে।
+এটি এখনো compiled APK নয়; GitHub Actions-এ build করতে হবে।
