@@ -8,6 +8,10 @@ jobs:
   build:
     runs-on: ubuntu-latest
 
+    env:
+      ANDROID_HOME: /usr/local/lib/android/sdk
+      ANDROID_SDK_ROOT: /usr/local/lib/android/sdk
+
     steps:
       - name: Checkout Repository
         uses: actions/checkout@v4
@@ -18,12 +22,21 @@ jobs:
           distribution: temurin
           java-version: '17'
 
-      - name: Setup Android SDK
-        uses: android-actions/setup-android@v3
-
-      - name: Install Android SDK
+      - name: Locate Android SDK Tools
         run: |
-          sdkmanager --install "platforms;android-35" "build-tools;35.0.0"
+          echo "Android SDK: $ANDROID_HOME"
+          SDKMANAGER=$(find "$ANDROID_HOME/cmdline-tools" -type f -name sdkmanager | sort -V | tail -n 1)
+          if [ -z "$SDKMANAGER" ]; then
+            echo "SDK Manager not found"
+            exit 1
+          fi
+          echo "SDKMANAGER=$SDKMANAGER" >> "$GITHUB_ENV"
+          echo "SDK_TOOLS=$ANDROID_HOME/build-tools/35.0.0" >> "$GITHUB_ENV"
+
+      - name: Install Android SDK Packages
+        run: |
+          yes | "$SDKMANAGER" --licenses || true
+          "$SDKMANAGER" "platforms;android-35" "build-tools;35.0.0"
 
       - name: Setup Gradle
         uses: gradle/actions/setup-gradle@v4
@@ -40,12 +53,10 @@ jobs:
             echo "Keystore password missing or too short"
             exit 1
           fi
-
           if [ ${#KEY_PASS} -lt 6 ]; then
             echo "Key password missing or too short"
             exit 1
           fi
-
           if [ -z "$KEYSTORE_BASE64" ]; then
             echo "Keystore file missing"
             exit 1
@@ -75,11 +86,11 @@ jobs:
           STORE_PASS: ${{ secrets.RELEASE_KEYSTORE_PASSWORD }}
           KEY_PASS: ${{ secrets.RELEASE_KEY_PASSWORD }}
         run: |
-          zipalign -f -p 4 \
+          "$SDK_TOOLS/zipalign" -f -p 4 \
             app/build/outputs/apk/release/app-release-unsigned.apk \
             app/build/outputs/apk/release/app-release-aligned.apk
 
-          apksigner sign \
+          "$SDK_TOOLS/apksigner" sign \
             --ks ripon-light-release.jks \
             --ks-key-alias riponlight \
             --ks-pass env:STORE_PASS \
@@ -89,7 +100,8 @@ jobs:
 
       - name: Verify Signed APK
         run: |
-          apksigner verify --verbose app/build/outputs/apk/release/app-release.apk
+          "$SDK_TOOLS/apksigner" verify --verbose \
+            app/build/outputs/apk/release/app-release.apk
 
       - name: Upload Signed Release APK
         uses: actions/upload-artifact@v4
