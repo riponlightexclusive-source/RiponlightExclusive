@@ -11,17 +11,14 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - uses: actions/setup-java@v4
+      - name: Setup Java
+        uses: actions/setup-java@v5
         with:
           distribution: temurin
           java-version: '17'
 
       - name: Setup Android SDK
-        uses: android-actions/setup-android@v4
-        with:
-          accept-android-sdk-licenses: 'true'
-          log-accepted-android-sdk-licenses: 'false'
-          packages: ''
+        uses: android-actions/setup-android@v3
 
       - name: Install Android SDK
         run: sdkmanager "platforms;android-35" "build-tools;35.0.0"
@@ -30,10 +27,64 @@ jobs:
         with:
           gradle-version: '8.9'
 
-      - name: Build APK
-        run: gradle assembleDebug
+      - name: Check Signing Secrets
+        env:
+          STORE_PASS: ${{ secrets.RELEASE_KEYSTORE_PASSWORD }}
+          KEY_PASS: ${{ secrets.RELEASE_KEY_PASSWORD }}
+          KEYSTORE_BASE64: ${{ secrets.RELEASE_KEYSTORE_BASE64 }}
+        run: |
+          if [ ${#STORE_PASS} -lt 6 ]; then
+            echo "Keystore password missing or too short"
+            exit 1
+          fi
+          if [ ${#KEY_PASS} -lt 6 ]; then
+            echo "Key password missing or too short"
+            exit 1
+          fi
+          if [ -z "$KEYSTORE_BASE64" ]; then
+            echo "Keystore file missing"
+            exit 1
+          fi
 
-      - uses: actions/upload-artifact@v4
+      - name: Decode Release Keystore
+        env:
+          KEYSTORE_BASE64: ${{ secrets.RELEASE_KEYSTORE_BASE64 }}
+        run: |
+          echo "$KEYSTORE_BASE64" | base64 --decode > ripon-light-release.jks
+          test -s ripon-light-release.jks
+
+      - name: Build APKs
+        run: gradle assembleDebug assembleRelease
+
+      - name: Align and Sign Release APK
+        env:
+          STORE_PASS: ${{ secrets.RELEASE_KEYSTORE_PASSWORD }}
+          KEY_PASS: ${{ secrets.RELEASE_KEY_PASSWORD }}
+        run: |
+          zipalign -f -p 4 \
+            app/build/outputs/apk/release/app-release-unsigned.apk \
+            app/build/outputs/apk/release/app-release-aligned.apk
+
+          apksigner sign \
+            --ks ripon-light-release.jks \
+            --ks-key-alias riponlight \
+            --ks-pass env:STORE_PASS \
+            --key-pass env:KEY_PASS \
+            --out app/build/outputs/apk/release/app-release.apk \
+            app/build/outputs/apk/release/app-release-aligned.apk
+
+      - name: Verify Release APK
+        run: |
+          apksigner verify --verbose app/build/outputs/apk/release/app-release.apk
+
+      - name: Upload Signed Release APK
+        uses: actions/upload-artifact@v4
         with:
-          name: RLE-Android-APK
+          name: RLE-Signed-Release-APK
+          path: app/build/outputs/apk/release/app-release.apk
+
+      - name: Upload Debug APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: RLE-Debug-APK
           path: app/build/outputs/apk/debug/app-debug.apk
